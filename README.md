@@ -184,7 +184,8 @@ docker rmi flight-producer flight-consumer
 
 ```bash
 # Install dependencies
-pip install -r requirements.txt
+pip install -r requirements.tx
+
 
 # Start services (except app containers)
 docker-compose up postgres kafka zookeeper
