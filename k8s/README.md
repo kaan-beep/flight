@@ -34,7 +34,7 @@ Namespace: flight-radar
 
 ```bash
 # Backend image oluştur
-docker build -t flight-radar:latest .
+docker build -f legacy/Dockerfile -t flight-radar:latest .
 
 # Frontend image oluştur
 docker build -t flight-radar-frontend:latest ./frontend
