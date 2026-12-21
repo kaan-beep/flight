@@ -761,7 +761,7 @@
    *
    * URL Auto-detection:
    * - Localhost'ta: ws://localhost:8765
-   * - Docker'da: ws://app:8765 (container name)
+   * - Uzak sunucuda: ws://<sunucu-adresi>:8765
    * - HTTPS'de: wss:// protokolü
    *
    * Retry logic: Bağlantı kesilirse 2 saniye sonra tekrar dene
@@ -770,9 +770,9 @@
     // Protocol + hostname auto-detect
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = window.location.hostname;
-    // Docker'da "app", localhost'ta "localhost"
-    const backendHost = host === 'localhost' || host === '127.0.0.1' ? 'localhost' : 'app';
-    const wsUrl = `${protocol}//${backendHost}:8765`;
+    // Tarayıcı Docker içindeki "app" gibi servis adlarını çözemez;
+    // WebSocket her zaman sayfanın açıldığı makinenin 8765 portundadır.
+    const wsUrl = `${protocol}//${host}:8765`;
 
     const ws = new WebSocket(wsUrl);
 
