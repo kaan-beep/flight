@@ -1,71 +1,80 @@
-# Flight Radar - Real-Time Aircraft Tracking
+# ✈️ Flight Radar: Real-Time Aircraft Tracking
 
-Real-time flight tracking system using OpenSky Network API, Kafka, PostgreSQL, and WebSocket.
+[![CI](https://github.com/kaan-beep/flight/actions/workflows/ci.yml/badge.svg)](https://github.com/kaan-beep/flight/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+A self-hostable, real-time flight tracker built as a complete streaming data pipeline.
+It pulls live aircraft positions from the [OpenSky Network](https://opensky-network.org/),
+stores them in PostgreSQL, streams them through Kafka, and pushes them to a live map in the browser over WebSocket.
+
+I started this project during my internship at **IGA Istanbul Airport**, after seeing how much
+day-to-day airport operations depend on reliable real-time flight data.
+
+## Features
+
+- **Live map** of around 4,000–5,000 aircraft, refreshed every 25 seconds (Turkey and neighbouring countries by default; any area can be set)
+- **Designed not to lose data:** every batch is written to PostgreSQL first, then published to Kafka with retries; failed messages go to a dead-letter queue that is retried automatically
+- **Producer and consumer as separate services**, so the WebSocket side can be scaled horizontally
+- **Historical storage** in PostgreSQL and 30-day message retention in Kafka
+- **One-command setup** with Docker Compose, plus Kubernetes manifests
+- **Documented WebSocket API** for building your own clients
 
 ## Architecture
 
 ```
-OpenSky API (4000-5000 flights every 25s)
+OpenSky API (4,000–5,000 flights every 25s)
     ↓
-Producer Container
-├─→ PostgreSQL (historical data)
-└─→ Kafka (real-time streaming)
-    ↓
-Consumer Container
-└─→ WebSocket (frontend broadcast)
-    ↓
-Frontend (8080)
+Producer container ─┬─→ PostgreSQL (historical data)
+                    └─→ Kafka topic "flights" (real-time stream)
+                              ↓
+                    Consumer container → WebSocket :8765
+                              ↓
+                    Frontend (live map) :8080
 ```
 
-## Components
+## Project Structure
 
-- **Producer** (producer.py)
-  - Fetches flight data from OpenSky Network API
-  - Saves to PostgreSQL (persistent storage)
-  - Publishes to Kafka (real-time streaming)
-  - Retry logic with Dead Letter Queue (DLQ)
-
-- **Consumer** (consumer.py)
-  - Reads from Kafka (consumer group offset persistence)
-  - Broadcasts via WebSocket (8765)
-  - Auto-commit offset every 5 seconds
-  
-- **Infrastructure**
-  - PostgreSQL: Historical data storage
-  - Kafka: Message broker with 30-day retention
-  - Zookeeper: Kafka coordination
-  - Redis: Optional caching
+| Path | What it is |
+|------|------------|
+| `producer.py` | Fetches from OpenSky, writes to PostgreSQL, publishes to Kafka, handles the DLQ |
+| `consumer.py` | Reads from Kafka and broadcasts to browsers over WebSocket |
+| `app.py` | Earlier single-process version (producer and consumer in one file) |
+| `frontend/` | Live map page served by nginx |
+| `docker-compose.yml` | Full local stack: PostgreSQL, Zookeeper, Kafka, producer, consumer, frontend |
+| `kubernetes.yaml`, `k8s/` | Kubernetes deployment |
+| `tests/` | Unit tests (run in CI on every push) |
 
 ## Quick Start
 
 ### 1. Prerequisites
 ```bash
-docker --version  # 20.10+
-docker-compose --version  # 2.0+
+docker --version          # 20.10+
+docker compose version    # 2.0+
 ```
 
-### 2. Environment Variables
+### 2. Configure
 ```bash
-# .env file (create if needed)
-OPENSKY_USERNAME=your-username
-OPENSKY_PASSWORD=your-password
+cp .env.example .env
+# then fill in your OpenSky username and password (optional but recommended)
 ```
 
-### 3. Start Services
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `OPENSKY_USERNAME` / `OPENSKY_PASSWORD` | empty | OpenSky account; anonymous access is heavily rate-limited |
+| `REGION_BBOX` | `25.0,-12.0,60.0,55.0` | Area to track as `lamin,lomin,lamax,lomax` |
+| `POLL_INTERVAL_SECONDS` | `25` | Seconds between polls |
+
+### 3. Start
 ```bash
-docker-compose up -d
-
-# Check status
-docker-compose ps
-docker-compose logs -f producer
-docker-compose logs -f consumer
+docker compose up -d
+docker compose ps
+docker compose logs -f producer
 ```
 
-### 4. Access Services
-- **Frontend**: http://localhost:8080
-- **WebSocket**: ws://localhost:8765
-- **PostgreSQL**: localhost:5432
-- **Kafka**: localhost:9092
+### 4. Open
+- Live map: http://localhost:8080
+- WebSocket: ws://localhost:8765
+- PostgreSQL: localhost:5432
 
 ## Data Persistence
 
@@ -242,10 +251,30 @@ See [KUBERNETES_SETUP.md](KUBERNETES_SETUP.md) for Kubernetes deployment guide.
 - Database size
 - Failed write count (DLQ size)
 
+## Running Tests
+
+```bash
+pip install -r requirements.txt -r requirements-dev.txt
+pytest -q
+```
+
+## Roadmap
+
+- [ ] Historical flight playback from PostgreSQL
+- [ ] Filter by airport, airline or altitude
+- [ ] Flight trail lines on the map
+- [ ] Metrics dashboard (Kafka lag, DLQ size, flights per cycle)
+
+## Contributing
+
+Issues and pull requests are welcome. Please run `pytest` before opening a PR.
+
 ## License
 
-MIT
+[MIT](LICENSE)
 
 ## Author
 
-Flight Radar Team
+**Ahmet Kaan Özdemir** ([@kaan-beep](https://github.com/kaan-beep))
+
+Flight data © [The OpenSky Network](https://opensky-network.org/).
