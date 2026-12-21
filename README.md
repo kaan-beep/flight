@@ -38,10 +38,11 @@ Producer container ─┬─→ PostgreSQL (historical data)
 |------|------------|
 | `producer.py` | Fetches from OpenSky, writes to PostgreSQL, publishes to Kafka, handles the DLQ |
 | `consumer.py` | Reads from Kafka and broadcasts to browsers over WebSocket |
-| `app.py` | Earlier single-process version (producer and consumer in one file) |
+| `legacy/` | Earlier single-process version (`app.py`), used by the manifests in `k8s/` |
 | `frontend/` | Live map page served by nginx |
 | `docker-compose.yml` | Full local stack: PostgreSQL, Zookeeper, Kafka, producer, consumer, frontend |
-| `kubernetes.yaml`, `k8s/` | Kubernetes deployment |
+| `kubernetes.yaml` | Kubernetes deployment of the producer/consumer stack |
+| `k8s/` | Kubernetes manifests for the legacy single-process version |
 | `tests/` | Unit tests (run in CI on every push) |
 
 ## Quick Start
@@ -215,7 +216,7 @@ python producer.py
 
 ## Kubernetes Deployment
 
-See [KUBERNETES_SETUP.md](KUBERNETES_SETUP.md) for Kubernetes deployment guide.
+See [KUBERNETES.md](KUBERNETES.md) for the Kubernetes deployment guide.
 
 ## API Documentation
 

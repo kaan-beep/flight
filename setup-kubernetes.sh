@@ -8,8 +8,9 @@ echo "================================"
 # 1. Build Docker Images
 echo ""
 echo "1️⃣ Building Docker images..."
-docker build -f Dockerfile.producer -t flight-radar-producer:latest .
-docker build -f Dockerfile.consumer -t flight-radar-consumer:latest .
+# Tags must match the image names in kubernetes.yaml
+docker build -f Dockerfile.producer -t flight-producer:local .
+docker build -f Dockerfile.consumer -t flight-consumer:local .
 echo "✅ Docker images built"
 
 # 2. Create Namespace

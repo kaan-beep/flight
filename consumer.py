@@ -85,6 +85,33 @@ async def handle_client(websocket) -> None:
         print(f"❌ WebSocket client ayrıldı. Toplam: {len(connected_clients)}")
 
 
+async def broadcast(flight: dict) -> int:
+    """
+    Bir flight mesajını bağlı tüm WebSocket client'larına gönder.
+
+    Kapanmış bağlantılar set'ten çıkarılır.
+
+    Returns:
+        Mesajın başarıyla gönderildiği client sayısı
+    """
+    if not connected_clients:
+        return 0
+
+    payload = json.dumps(flight)
+    stale = []
+    sent = 0
+    for client in list(connected_clients):
+        try:
+            await client.send(payload)
+            sent += 1
+        except ConnectionClosed:
+            stale.append(client)
+
+    for client in stale:
+        connected_clients.discard(client)
+    return sent
+
+
 async def kafka_consumer_task(consumer: AIOKafkaConsumer) -> None:
     """
     Kafka'dan flight mesajlarını oku ve tüm WebSocket istemcilerine yayınla.
@@ -101,7 +128,7 @@ async def kafka_consumer_task(consumer: AIOKafkaConsumer) -> None:
     Recovery:
     - Consumer crash → Restart → Aynı group_id → Offset restore
     - Docker container kapandı → Volume persist ediyor → Data korunur
-    - Kafka mesajı 7 gün saklanır (KAFKA_LOG_RETENTION_HOURS=168)
+    - Kafka mesajı 30 gün saklanır (KAFKA_LOG_RETENTION_HOURS=720)
     """
     try:
         # Kafka topic'in mesajlarını stream olarak oku (consumer group offset'ten)
@@ -110,23 +137,8 @@ async def kafka_consumer_task(consumer: AIOKafkaConsumer) -> None:
                 # Kafka mesajını JSON flight object'e dönüştür
                 flight = json.loads(message.value.decode("utf-8"))
 
-                # Eğer hiç client bağlı değilse veriyi yolla (sonra temizle)
-                if not connected_clients:
-                    continue
-
-                # Bağlı tüm WebSocket client'lara mesaj gönder
-                stale = []  # Kapanan bağlantılar
-                for client in list(connected_clients):
-                    try:
-                        # Flight JSON'ını client'a gönder
-                        await client.send(json.dumps(flight))
-                    except ConnectionClosed:
-                        # Bu client kapandı - sonra kaldıracağız
-                        stale.append(client)
-
-                # Kapanan bağlantıları set'ten çıkar
-                for client in stale:
-                    connected_clients.discard(client)
+                # Bağlı tüm WebSocket client'lara gönder
+                await broadcast(flight)
 
                 # ⭐ Offset otomatik commit edilir (enable_auto_commit=True + 5s interval)
                 # Mesaj başarıyla işlendikten sonra Kafka offset'i güncellenir

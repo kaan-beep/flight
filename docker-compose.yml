@@ -33,7 +33,9 @@ services:
     volumes:
       - zookeeper_data:/var/lib/zookeeper/data
     healthcheck:
-      test: ["CMD", "echo", "ruok", "|", "nc", "localhost", "2181"]
+      # Port check via bash /dev/tcp (the image has no nc; the old exec-form
+      # "echo ruok | nc" never ran a pipe, so it always reported healthy)
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/2181'"]
       interval: 10s
       timeout: 5s
       retries: 3
